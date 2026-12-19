@@ -8,7 +8,10 @@
  */
 #include "app/broadband_scanner_radio.h"
 
+#include "app/broadband_scanner_session.h"
 #include "driver/bk4819.h"
+#include "radio.h"
+#include "settings.h"
 
 static bool BBSCANNER_RADIO_SetFrequency(uint32_t frequency, void *context)
 {
@@ -42,4 +45,30 @@ void BBSCANNER_RADIO_InitHardware(BBScannerHardware *hardware)
     hardware->set_frequency = BBSCANNER_RADIO_SetFrequency;
     hardware->read_rssi = BBSCANNER_RADIO_ReadRSSI;
     hardware->context = 0;
+}
+
+bool BBSCANNER_RADIO_BeginSession(void)
+{
+    if (!BBSCANNER_SESSION_Begin()) {
+        return false;
+    }
+
+    /*
+     * The broadband scanner owns the receiver while active. Disable the
+     * normal VFO alternation modes, then initialise the BK4819 receive path
+     * from the saved foreground VFO. The snapshot restores these settings
+     * when the scanner session ends.
+     */
+    gEeprom.CROSS_BAND_RX_TX = CROSS_BAND_OFF;
+    gEeprom.DUAL_WATCH = DUAL_WATCH_OFF;
+
+    RADIO_SelectVfos();
+    RADIO_SetupRegisters(true);
+
+    return true;
+}
+
+bool BBSCANNER_RADIO_EndSession(void)
+{
+    return BBSCANNER_SESSION_Restore();
 }
