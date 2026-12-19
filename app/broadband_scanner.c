@@ -8,15 +8,43 @@
 
 #include <stddef.h>
 
+static bool BBSCANNER_LoadIndexedFrequency(BBScanner *scanner)
+{
+    if (scanner->config.frequency_source == NULL) {
+        return false;
+    }
+
+    if (!scanner->config.frequency_source(scanner->frequency_index,
+                                          &scanner->current_frequency,
+                                          scanner->config.frequency_context)) {
+        scanner->state = BBSCANNER_FAULT;
+        return false;
+    }
+
+    return true;
+}
+
 static void BBSCANNER_AdvanceFrequency(BBScanner *scanner)
 {
-    const uint32_t remaining =
-        scanner->config.stop_frequency - scanner->current_frequency;
+    if (scanner->config.frequency_source != NULL) {
+        if (scanner->frequency_index + 1 >= scanner->config.frequency_count) {
+            scanner->frequency_index = 0;
+        } else {
+            scanner->frequency_index++;
+        }
 
-    if (scanner->config.step > remaining) {
-        scanner->current_frequency = scanner->config.start_frequency;
+        if (!BBSCANNER_LoadIndexedFrequency(scanner)) {
+            return;
+        }
     } else {
-        scanner->current_frequency += scanner->config.step;
+        const uint32_t remaining =
+            scanner->config.stop_frequency - scanner->current_frequency;
+
+        if (scanner->config.step > remaining) {
+            scanner->current_frequency = scanner->config.start_frequency;
+        } else {
+            scanner->current_frequency += scanner->config.step;
+        }
     }
 
     scanner->frequency_needs_tuning = true;
@@ -27,20 +55,35 @@ bool BBSCANNER_Init(BBScanner *scanner,
                     const BBScannerConfig *config,
                     const BBScannerHardware *hardware)
 {
+    uint32_t first_frequency;
+
     if (scanner == NULL || config == NULL || hardware == NULL ||
         hardware->set_frequency == NULL || hardware->read_rssi == NULL ||
-        config->start_frequency > config->stop_frequency ||
-        config->step == 0 ||
         config->signal_threshold < config->release_threshold ||
         config->release_confirmations == 0) {
         return false;
+    }
+
+    if (config->frequency_source != NULL) {
+        if (config->frequency_count == 0 ||
+            !config->frequency_source(0, &first_frequency,
+                                     config->frequency_context)) {
+            return false;
+        }
+    } else {
+        if (config->start_frequency > config->stop_frequency ||
+            config->step == 0) {
+            return false;
+        }
+        first_frequency = config->start_frequency;
     }
 
     scanner->config = *config;
     scanner->hardware = *hardware;
     scanner->state = BBSCANNER_STOPPED;
     scanner->resume_state = BBSCANNER_SCANNING;
-    scanner->current_frequency = config->start_frequency;
+    scanner->current_frequency = first_frequency;
+    scanner->frequency_index = 0;
     scanner->last_rssi = 0;
     scanner->release_count = 0;
     scanner->frequency_needs_tuning = true;
@@ -55,7 +98,15 @@ bool BBSCANNER_Start(BBScanner *scanner)
         return false;
     }
 
-    scanner->current_frequency = scanner->config.start_frequency;
+    scanner->frequency_index = 0;
+    if (scanner->config.frequency_source != NULL) {
+        if (!BBSCANNER_LoadIndexedFrequency(scanner)) {
+            return false;
+        }
+    } else {
+        scanner->current_frequency = scanner->config.start_frequency;
+    }
+
     scanner->last_rssi = 0;
     scanner->release_count = 0;
     scanner->frequency_needs_tuning = true;
@@ -105,6 +156,10 @@ void BBSCANNER_Skip(BBScanner *scanner)
     }
 
     BBSCANNER_AdvanceFrequency(scanner);
+    if (scanner->state == BBSCANNER_FAULT) {
+        return;
+    }
+
     scanner->state = BBSCANNER_SCANNING;
     scanner->resume_state = BBSCANNER_SCANNING;
 }
