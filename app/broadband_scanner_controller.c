@@ -79,3 +79,8 @@ uint16_t BBSCANNER_CONTROLLER_GetRSSI(void)
 {
     return scanner.last_rssi;
 }
+
+bool BBSCANNER_CONTROLLER_IsActive(void)
+{
+    return controller_active;
+}
