@@ -18,6 +18,18 @@ typedef enum {
     BBSCANNER_FAULT
 } BBScannerState;
 
+/*
+ * Optional indexed frequency source.
+ *
+ * The callback must be deterministic for a given index and return true only
+ * when it can provide a valid frequency. It allows irregular channel grids
+ * (for example Airband 8.33 kHz channel centres) without allocating a large
+ * frequency table in RAM. The callback must not touch the radio hardware.
+ */
+typedef bool (*BBScannerFrequencySource)(uint32_t index,
+                                         uint32_t *frequency,
+                                         void *context);
+
 typedef struct {
     uint32_t start_frequency;
     uint32_t stop_frequency;
@@ -25,6 +37,11 @@ typedef struct {
     uint16_t signal_threshold;
     uint16_t release_threshold;
     uint8_t release_confirmations;
+
+    /* When frequency_source is NULL, the legacy linear range is used. */
+    BBScannerFrequencySource frequency_source;
+    uint32_t frequency_count;
+    void *frequency_context;
 } BBScannerConfig;
 
 typedef struct {
@@ -39,6 +56,7 @@ typedef struct {
     BBScannerState state;
     BBScannerState resume_state;
     uint32_t current_frequency;
+    uint32_t frequency_index;
     uint16_t last_rssi;
     uint8_t release_count;
     bool frequency_needs_tuning;
