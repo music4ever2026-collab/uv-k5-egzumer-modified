@@ -1,11 +1,11 @@
-# Firmware Memory Budget – Baseline
+# Firmware Memory Budget – Baseline and Diagnostics
 
-**Measurement date:** 2026-12-19  
+**Last updated:** 2026-12-19  
 **Branch:** `development`  
-**Measured commit:** `c0ea4862044d3682ac38a9ad0c044f820f8d70b8`  
-**GitHub Actions:** [Run #6 – successful](https://github.com/music4ever2026-collab/uv-k5-egzumer-modified/actions/runs/50477969653)
+**Baseline commit:** `dbc1b086826bb8268889244f7c034898226c5832`  
+**Baseline GitHub Actions:** [Run #7 – successful](https://github.com/music4ever2026-collab/uv-k5-egzumer-modified/actions/runs/50478156027)
 
-This document records the first verified firmware flash/RAM baseline and separates target-device memory from the size of the source repository.
+This document records verified target-memory usage and the diagnostic process for attributing flash/RAM consumption. The linker map and symbol/section reports are generated as build artifacts; they are not committed into the source tree.
 
 ## 1. Target memory limits
 
@@ -18,11 +18,11 @@ From `firmware.ld`:
 | Minimum reserved stack | 128 bytes |
 | Minimum heap | 0 bytes |
 
-These are linker-script limits for the current firmware target. They are not the storage size of the Git repository.
+These are linker-script limits for the current firmware target, not the size of the Git repository or the packed download file.
 
-## 2. Measured build usage
+## 2. Verified baseline build usage
 
-The successful Actions run #6 printed the following `arm-none-eabi-size firmware` result:
+Successful Actions run #6 printed:
 
 ```text
    text    data     bss      dec      hex
@@ -31,7 +31,7 @@ The successful Actions run #6 printed the following `arm-none-eabi-size firmware
 
 ### Flash
 
-The initialized image occupies `text + data` in flash:
+Initialized image usage is `text + data`:
 
 - Used: **56,048 bytes**
 - Configured: **61,440 bytes**
@@ -39,72 +39,51 @@ The initialized image occupies `text + data` in flash:
 - Utilization: **91.2%**
 - Headroom: **8.8%**
 
-The `bss` section is zero-initialized RAM and does not occupy bytes in the firmware image stored in flash.
-
 ### RAM
 
 - Initialized data: 44 bytes
-- Zero-initialized data (`bss`): 3,096 bytes
+- BSS: 3,096 bytes
 - Static RAM total: **3,140 bytes**
 - Minimum stack reservation: 128 bytes
-- Static RAM plus minimum stack reservation: **3,268 bytes**
-- Nominal RAM remaining after those figures: **13,116 bytes**
+- Nominal remaining after static RAM and minimum stack: **13,116 bytes**
 
-The actual peak stack use has not yet been measured. Therefore, 13,116 bytes is not a guaranteed safe allocation for new features; stack high-water usage and interrupt nesting still need to be measured or conservatively bounded.
+Peak stack use has not yet been measured. The nominal remainder is not a guaranteed safe allocation for new buffers or decoder state.
 
-## 3. Current build configuration
+## 3. Existing size optimizations and enabled features
 
-The successful run compiled with size optimization and dead-section removal:
+The baseline already uses `-Os`, `-flto=auto`, linker `--gc-sections`, `--specs=nano.specs`, and the Cortex-M0 target.
 
-- `-Os`
-- `-flto=auto` (link-time optimization enabled)
-- linker `--gc-sections`
-- `--specs=nano.specs`
-- Cortex-M0 target
+Enabled baseline features include Spectrum, Broadcast FM, UART, AM Fix, faster channel scanning, RSSI bar, audio bar, scan ranges, wide RX, large frequency display, and flashlight.
 
-Features enabled in this baseline include Spectrum, Broadcast FM, UART, AM Fix, faster channel scanning, RSSI bar, audio bar, scan ranges, wide RX, large frequency display, and flashlight.
+**Preservation rule:** do not remove or regress Spectrum, Broadcast FM, UART, audio/MicBar display, AM Fix, or the established scan behavior to save space without explicit user approval.
 
-Several optional features are already disabled in the Makefile, including Aircopy, NOAA, voice prompts, VOX, alarm, TX 1750 Hz, power-on password, and DTMF calling. Debug display options are also disabled.
+## 4. New build diagnostics
 
-**Preservation rule:** do not remove or regress Spectrum, Broadcast FM, UART, or the audio/MicBar display to save space without explicit user approval. Existing AM Fix and scan behavior are also important project goals and must not be casually traded away.
+The diagnostic build now produces three additional reports:
 
-## 4. Source repository size (not device memory)
+| Artifact | Purpose |
+| --- | --- |
+| `firmware.map` | Linker map with cross-reference information; shows linked sections, object contributions, and symbol placement |
+| `firmware-sections.txt` | Section-by-section size report from `arm-none-eabi-size -A` |
+| `firmware-symbols.txt` | Defined symbols sorted by size, including symbol sizes and addresses |
 
-A recursive Git tree inventory at the measured commit found:
+These files are uploaded alongside the firmware binaries in the GitHub Actions artifact named `firmware`. They are generated during CI and are not part of the radio firmware image.
 
-- 3,425 tracked files
-- 55,520,848 bytes total in the current tree (about **52.95 MiB**)
-- `external/`: 3,244 files, about **42.08 MiB**
-- `images/`: 11 files, about **9.80 MiB**
-- Firmware-related C/header/assembly/linker source outside `external/`: about **0.95 MiB**
+The map is enabled through `-Wl,-Map=firmware.map,--cref`. The additional reports are read-only diagnostics and do not alter firmware features or runtime behavior.
 
-Most of the repository's disk footprint is vendored CMSIS material and documentation/media. These files do not automatically become part of the radio firmware. The Makefile links a selected set of project objects; the external CMSIS tree is primarily used for headers and supporting material.
+## 5. Repository size is not device memory
 
-The Git tree inventory is a snapshot of the current tracked files, not a measurement of the full Git history or a downloadable checkout including metadata.
+A prior recursive Git tree inventory found 3,425 tracked files and about 52.95 MiB in the working tree. Most of that is vendored CMSIS material and documentation/media; it is not automatically linked into the radio firmware.
 
-## 5. What this means for future features
+## 6. Next analysis after the diagnostic run
 
-Flash is the immediate constraint: only about **5.3 KiB** remains in the current baseline. A substantial decoder, richer UI, or persistent event log could exceed that budget if implemented without careful modularity.
+Once the first successful diagnostic artifact is available:
 
-The preferred approach for new work:
+1. Rank the largest linked functions and object contributions.
+2. Separate code (`text`), constants (`rodata`), initialized data, and BSS.
+3. Identify duplicate or unexpectedly large routines for review.
+4. Propose optimizations with estimated savings and regression risk before changing implementation.
+5. Keep a conservative flash reserve; do not plan against every remaining byte.
+6. Measure stack high-water usage separately before treating nominal free RAM as available.
 
-1. Keep new features independently compile-time optional.
-2. Keep protocol decoders separate so unused protocol code can be removed by the linker.
-3. Use bounded queues and compact records; avoid unbounded buffers and unnecessary strings.
-4. Reuse existing BK4819 receive/FSK and scanner paths where technically appropriate rather than duplicating drivers or state machines.
-5. Measure each feature's incremental flash, `data`, and `bss` cost against this baseline before combining features.
-6. Generate a linker map and section/symbol report in a future diagnostic build to identify the largest actual contributors. No map file was produced by this baseline workflow.
-7. Measure stack high-water usage before treating nominal free RAM as available for new buffers or decoding state.
-
-Potential future savings should be investigated by measurement, not guessed from source-file size. The current build already uses `-Os`, LTO, section garbage collection, and newlib-nano, so those standard size optimizations are already active.
-
-## 6. Status and next measurement
-
-- [x] Record linker flash/RAM limits.
-- [x] Capture the successful build's `arm-none-eabi-size` output.
-- [x] Inventory tracked repository files separately from firmware memory.
-- [ ] Produce a linker map and rank flash-consuming symbols/sections.
-- [ ] Measure stack high-water usage.
-- [ ] Establish per-feature size deltas using controlled builds only when the user authorizes those builds.
-
-No firmware feature code was changed as part of this baseline measurement.
+No feature code or feature flags are changed by this diagnostics commit. No feature has been removed or disabled.

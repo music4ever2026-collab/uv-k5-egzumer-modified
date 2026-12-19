@@ -18,23 +18,31 @@ jobs:
       - name: python-pip
         run:  pacman -Syyu python-pip --noconfirm
       - name: python-crcmod
-        run:  pacman -Syyu python-crcmod --noconfirm      
+        run:  pacman -Syyu python-crcmod --noconfirm
 
       - name: Checkout
         uses: actions/checkout@v3
-        
+
       - name: safe.directory
-        run:  git config --global --add safe.directory /__w/uv-k5-firmware-custom/uv-k5-firmware-custom        
+        run:  git config --global --add safe.directory /__w/uv-k5-firmware-custom/uv-k5-firmware-custom
       - name: Make
         run:  make
       - name: size
         run:  arm-none-eabi-size firmware
+      - name: Section sizes
+        run:  arm-none-eabi-size -A firmware > firmware-sections.txt
+      - name: Symbol sizes
+        run:  arm-none-eabi-nm -S --size-sort --radix=d --defined-only firmware > firmware-symbols.txt
 
       - name: 'Upload Artifact'
         uses: actions/upload-artifact@v4
         with:
           name: firmware
-          path: firmware*.bin
+          path: |
+            firmware*.bin
+            firmware.map
+            firmware-sections.txt
+            firmware-symbols.txt
 
       - name: Upload binaries to release
         if: ${{ startsWith(github.ref, 'refs/tags/v') }}
@@ -45,5 +53,4 @@ jobs:
           asset_name: egzumer_$tag.packed.bin
           tag: ${{ github.ref }}
           overwrite: true
-          release_name: release ${{ github.ref_name }}     
-   
+          release_name: release ${{ github.ref_name }}
