@@ -114,6 +114,7 @@ ifeq ($(ENABLE_AIRCOPY),1)
 endif
 OBJS += app/app.o
 OBJS += app/broadband_scanner.o
+OBJS += app/broadband_scanner_controller.o
 OBJS += app/broadband_scanner_radio.o
 OBJS += app/broadband_scanner_session.o
 OBJS += app/chFrScanner.o
