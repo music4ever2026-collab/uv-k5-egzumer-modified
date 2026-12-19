@@ -115,6 +115,7 @@ endif
 OBJS += app/app.o
 OBJS += app/broadband_scanner.o
 OBJS += app/broadband_scanner_controller.o
+OBJS += app/broadband_scanner_profiles.o
 OBJS += app/broadband_scanner_radio.o
 OBJS += app/broadband_scanner_session.o
 OBJS += app/chFrScanner.o
@@ -176,7 +177,7 @@ OBJS += main.o
 ifeq ($(OS), Windows_NT) # windows
     TOP := $(dir $(realpath $(lastword $(MAKEFILE_LIST))))
     RM = del /Q
-    FixPath = $(subst /,\,$1)
+    FixPath = $(subst /,\\,$1)
     WHERE = where
     NULL_OUTPUT = nul
 else # unix
@@ -206,20 +207,15 @@ SIZE = arm-none-eabi-size
 
 AUTHOR_STRING ?= EGZUMER
 # the user might not have/want git installed
-# can set own version string here (max 7 chars)
 ifneq (, $(shell $(WHERE) git))
 	VERSION_STRING ?= $(shell git describe --tags --exact-match 2>$(NULL_OUTPUT))
 	ifeq (, $(VERSION_STRING))
     	VERSION_STRING := $(shell git rev-parse --short HEAD)
 	endif
 endif
-# If there is still no VERSION_STRING we need to make one.
-# It is needed for the firmware packing script
 ifeq (, $(VERSION_STRING))
 	VERSION_STRING := NOGIT
 endif
-#VERSION_STRING := 230930b
-
 
 ASFLAGS = -c -mcpu=cortex-m0
 ifeq ($(ENABLE_OVERLAY),1)
@@ -229,32 +225,17 @@ endif
 CFLAGS =
 ifeq ($(ENABLE_CLANG),0)
 	CFLAGS += -Os -Wall -Werror -mcpu=cortex-m0 -fno-builtin -fshort-enums -fno-delete-null-pointer-checks -std=c2x -MMD
-	#CFLAGS += -Os -Wall -Werror -mcpu=cortex-m0 -fno-builtin -fshort-enums -fno-delete-null-pointer-checks -std=c11 -MMD
-	#CFLAGS += -Os -Wall -Werror -mcpu=cortex-m0 -fno-builtin -fshort-enums -fno-delete-null-pointer-checks -std=c99 -MMD
-	#CFLAGS += -Os -Wall -Werror -mcpu=cortex-m0 -fno-builtin -fshort-enums -fno-delete-null-pointer-checks -std=gnu99 -MMD
-	#CFLAGS += -Os -Wall -Werror -mcpu=cortex-m0 -fno-builtin -fshort-enums -fno-delete-null-pointer-checks -std=gnu11 -MMD
 else
-	# Oz needed to make it fit on flash
 	CFLAGS += -Oz -Wall -Werror -mcpu=cortex-m0 -fno-builtin -fshort-enums -fno-delete-null-pointer-checks -std=c2x -MMD
 endif
-
 ifeq ($(ENABLE_LTO),1)
 	CFLAGS += -flto=auto
 else
-	# We get most of the space savings if LTO creates problems
 	CFLAGS += -ffunction-sections -fdata-sections
 endif
-
-# May cause unhelpful build failures
-#CFLAGS += -Wpadded
-
-# catch any and all warnings
 CFLAGS += -Wextra
-#CFLAGS += -Wpedantic
-
 CFLAGS += -DPRINTF_INCLUDE_CONFIG_H
-CFLAGS += -DAUTHOR_STRING=\"$(AUTHOR_STRING)\" -DVERSION_STRING=\"$(VERSION_STRING)\"
-
+CFLAGS += -DAUTHOR_STRING=\\\"$(AUTHOR_STRING)\\\" -DVERSION_STRING=\\\"$(VERSION_STRING)\\\"
 ifeq ($(ENABLE_SPECTRUM),1)
 CFLAGS += -DENABLE_SPECTRUM
 endif
@@ -274,125 +255,121 @@ ifeq ($(ENABLE_UART),1)
 	CFLAGS += -DENABLE_UART
 endif
 ifeq ($(ENABLE_BIG_FREQ),1)
-	CFLAGS  += -DENABLE_BIG_FREQ
+	CFLAGS += -DENABLE_BIG_FREQ
 endif
 ifeq ($(ENABLE_SMALL_BOLD),1)
-	CFLAGS  += -DENABLE_SMALL_BOLD
+	CFLAGS += -DENABLE_SMALL_BOLD
 endif
 ifeq ($(ENABLE_NOAA),1)
-	CFLAGS  += -DENABLE_NOAA
+	CFLAGS += -DENABLE_NOAA
 endif
 ifeq ($(ENABLE_VOICE),1)
-	CFLAGS  += -DENABLE_VOICE
+	CFLAGS += -DENABLE_VOICE
 endif
 ifeq ($(ENABLE_VOX),1)
-	CFLAGS  += -DENABLE_VOX
+	CFLAGS += -DENABLE_VOX
 endif
 ifeq ($(ENABLE_ALARM),1)
-	CFLAGS  += -DENABLE_ALARM
+	CFLAGS += -DENABLE_ALARM
 endif
 ifeq ($(ENABLE_TX1750),1)
-	CFLAGS  += -DENABLE_TX1750
+	CFLAGS += -DENABLE_TX1750
 endif
 ifeq ($(ENABLE_PWRON_PASSWORD),1)
-	CFLAGS  += -DENABLE_PWRON_PASSWORD
+	CFLAGS += -DENABLE_PWRON_PASSWORD
 endif
 ifeq ($(ENABLE_KEEP_MEM_NAME),1)
-	CFLAGS  += -DENABLE_KEEP_MEM_NAME
+	CFLAGS += -DENABLE_KEEP_MEM_NAME
 endif
 ifeq ($(ENABLE_WIDE_RX),1)
-	CFLAGS  += -DENABLE_WIDE_RX
+	CFLAGS += -DENABLE_WIDE_RX
 endif
 ifeq ($(ENABLE_TX_WHEN_AM),1)
-	CFLAGS  += -DENABLE_TX_WHEN_AM
+	CFLAGS += -DENABLE_TX_WHEN_AM
 endif
 ifeq ($(ENABLE_F_CAL_MENU),1)
-	CFLAGS  += -DENABLE_F_CAL_MENU
+	CFLAGS += -DENABLE_F_CAL_MENU
 endif
 ifeq ($(ENABLE_CTCSS_TAIL_PHASE_SHIFT),1)
-	CFLAGS  += -DENABLE_CTCSS_TAIL_PHASE_SHIFT
+	CFLAGS += -DENABLE_CTCSS_TAIL_PHASE_SHIFT
 endif
 ifeq ($(ENABLE_BOOT_BEEPS),1)
-	CFLAGS  += -DENABLE_BOOT_BEEPS
+	CFLAGS += -DENABLE_BOOT_BEEPS
 endif
 ifeq ($(ENABLE_SHOW_CHARGE_LEVEL),1)
-	CFLAGS  += -DENABLE_SHOW_CHARGE_LEVEL
+	CFLAGS += -DENABLE_SHOW_CHARGE_LEVEL
 endif
 ifeq ($(ENABLE_REVERSE_BAT_SYMBOL),1)
-	CFLAGS  += -DENABLE_REVERSE_BAT_SYMBOL
+	CFLAGS += -DENABLE_REVERSE_BAT_SYMBOL
 endif
 ifeq ($(ENABLE_NO_CODE_SCAN_TIMEOUT),1)
-	CFLAGS  += -DENABLE_NO_CODE_SCAN_TIMEOUT
+	CFLAGS += -DENABLE_NO_CODE_SCAN_TIMEOUT
 endif
 ifeq ($(ENABLE_AM_FIX),1)
-	CFLAGS  += -DENABLE_AM_FIX
+	CFLAGS += -DENABLE_AM_FIX
 endif
 ifeq ($(ENABLE_AM_FIX_SHOW_DATA),1)
-	CFLAGS  += -DENABLE_AM_FIX_SHOW_DATA
+	CFLAGS += -DENABLE_AM_FIX_SHOW_DATA
 endif
 ifeq ($(ENABLE_SQUELCH_MORE_SENSITIVE),1)
-	CFLAGS  += -DENABLE_SQUELCH_MORE_SENSITIVE
+	CFLAGS += -DENABLE_SQUELCH_MORE_SENSITIVE
 endif
 ifeq ($(ENABLE_FASTER_CHANNEL_SCAN),1)
-	CFLAGS  += -DENABLE_FASTER_CHANNEL_SCAN
+	CFLAGS += -DENABLE_FASTER_CHANNEL_SCAN
 endif
 ifeq ($(ENABLE_BACKLIGHT_ON_RX),1)
-	CFLAGS  += -DENABLE_BACKLIGHT_ON_RX
+	CFLAGS += -DENABLE_BACKLIGHT_ON_RX
 endif
 ifeq ($(ENABLE_RSSI_BAR),1)
-	CFLAGS  += -DENABLE_RSSI_BAR
+	CFLAGS += -DENABLE_RSSI_BAR
 endif
 ifeq ($(ENABLE_AUDIO_BAR),1)
-	CFLAGS  += -DENABLE_AUDIO_BAR
+	CFLAGS += -DENABLE_AUDIO_BAR
 endif
 ifeq ($(ENABLE_COPY_CHAN_TO_VFO),1)
-	CFLAGS  += -DENABLE_COPY_CHAN_TO_VFO
+	CFLAGS += -DENABLE_COPY_CHAN_TO_VFO
 endif
 ifeq ($(ENABLE_SINGLE_VFO_CHAN),1)
-	CFLAGS  += -DENABLE_SINGLE_VFO_CHAN
+	CFLAGS += -DENABLE_SINGLE_VFO_CHAN
 endif
 ifeq ($(ENABLE_BAND_SCOPE),1)
 	CFLAGS += -DENABLE_BAND_SCOPE
 endif
 ifeq ($(ENABLE_REDUCE_LOW_MID_TX_POWER),1)
-	CFLAGS  += -DENABLE_REDUCE_LOW_MID_TX_POWER
+	CFLAGS += -DENABLE_REDUCE_LOW_MID_TX_POWER
 endif
 ifeq ($(ENABLE_BYP_RAW_DEMODULATORS),1)
-	CFLAGS  += -DENABLE_BYP_RAW_DEMODULATORS
+	CFLAGS += -DENABLE_BYP_RAW_DEMODULATORS
 endif
 ifeq ($(ENABLE_BLMIN_TMP_OFF),1)
-	CFLAGS  += -DENABLE_BLMIN_TMP_OFF
+	CFLAGS += -DENABLE_BLMIN_TMP_OFF
 endif
 ifeq ($(ENABLE_SCAN_RANGES),1)
-	CFLAGS  += -DENABLE_SCAN_RANGES
+	CFLAGS += -DENABLE_SCAN_RANGES
 endif
 ifeq ($(ENABLE_DTMF_CALLING),1)
-	CFLAGS  += -DENABLE_DTMF_CALLING
+	CFLAGS += -DENABLE_DTMF_CALLING
 endif
 ifeq ($(ENABLE_AGC_SHOW_DATA),1)
-	CFLAGS  += -DENABLE_AGC_SHOW_DATA
+	CFLAGS += -DENABLE_AGC_SHOW_DATA
 endif
 ifeq ($(ENABLE_FLASHLIGHT),1)
-	CFLAGS  += -DENABLE_FLASHLIGHT
+	CFLAGS += -DENABLE_FLASHLIGHT
 endif
 ifeq ($(ENABLE_UART_RW_BK_REGS),1)
-	CFLAGS  += -DENABLE_UART_RW_BK_REGS
+	CFLAGS += -DENABLE_UART_RW_BK_REGS
 endif
 ifeq ($(ENABLE_CUSTOM_MENU_LAYOUT),1)
-	CFLAGS  += -DENABLE_CUSTOM_MENU_LAYOUT
+	CFLAGS += -DENABLE_CUSTOM_MENU_LAYOUT
 endif
 
 LDFLAGS =
 LDFLAGS += -z noexecstack -mcpu=cortex-m0 -nostartfiles -Wl,-T,firmware.ld -Wl,--gc-sections
-# Emit a GNU ld map with cross-reference information for flash/RAM attribution.
 LDFLAGS += -Wl,-Map=$(TARGET).map,--cref
-
-# Use newlib-nano instead of newlib
 LDFLAGS += --specs=nano.specs
-
 ifeq ($(DEBUG),1)
 	ASFLAGS += -g
-	CFLAGS  += -g
+	CFLAGS += -g
 	LDFLAGS += -g
 endif
 
@@ -402,24 +379,19 @@ INC += -I $(TOP)/external/CMSIS_5/CMSIS/Core/Include/
 INC += -I $(TOP)/external/CMSIS_5/Device/ARM/ARMCM0/Include
 
 LIBS =
-
 DEPS = $(OBJS:.o=.d)
-
-
 
 ifneq (, $(shell $(WHERE) python))
     MY_PYTHON := python
 else ifneq (, $(shell $(WHERE) python3))
     MY_PYTHON := python3
 endif
-
 ifdef MY_PYTHON
     HAS_CRCMOD := $(shell $(MY_PYTHON) -c "import crcmod" 2>&1)
 endif
 
 all: $(TARGET)
 	$(OBJCOPY) -O binary $< $<.bin
-
 ifndef MY_PYTHON
 	$(info )
 	$(info !!!!!!!! PYTHON NOT FOUND, *.PACKED.BIN WON'T BE BUILT)
@@ -432,7 +404,6 @@ else ifneq (,$(HAS_CRCMOD))
 else
 	-$(MY_PYTHON) fw-pack.py $<.bin $(AUTHOR_STRING) $(VERSION_STRING) $<.packed.bin
 endif
-
 	$(SIZE) $<
 
 debug:
@@ -442,24 +413,16 @@ flash:
 	/opt/openocd/bin/openocd -c "bindto 0.0.0.0" -f interface/jlink.cfg -f dp32g030.cfg -c "write_image firmware.bin 0; shutdown;"
 
 version.o: .FORCE
-
 $(TARGET): $(OBJS)
 	$(LD) $(LDFLAGS) $^ -o $@ $(LIBS)
-
 bsp/dp32g030/%.h: hardware/dp32g030/%.def
-
 %.o: %.c | $(BSP_HEADERS)
 	$(CC) $(CFLAGS) $(INC) -c $< -o $@
-
 %.o: %.S
 	$(AS) $(ASFLAGS) $< -o $@
-
 .FORCE:
-
 -include $(DEPS)
-
 clean:
 	$(RM) $(call FixPath, $(TARGET).bin $(TARGET).packed.bin $(TARGET) $(OBJS) $(DEPS))
-
 doxygen:
 	doxygen
