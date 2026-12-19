@@ -819,6 +819,10 @@ void APP_Update(void)
 	if (gReducedService)
 		return;
 
+	/* The broadband scanner exclusively owns the receiver while active. */
+	if (BBSCANNER_CONTROLLER_IsActive())
+		return;
+
 	if (gCurrentFunction != FUNCTION_TRANSMIT)
 		HandleFunction();
 
@@ -1113,6 +1117,22 @@ void APP_TimeSlice10ms(void)
 
 	if (gReducedService)
 		return;
+
+	/* Run only scanner-owned radio work while broadband scanning. */
+	if (BBSCANNER_CONTROLLER_IsActive()) {
+		BBSCANNER_CONTROLLER_Tick();
+
+		if (gUpdateDisplay) {
+			gUpdateDisplay = false;
+			GUI_DisplayScreen();
+		}
+
+		if (gUpdateStatus)
+			UI_DisplayStatus();
+
+		CheckKeys();
+		return;
+	}
 
 	if (gCurrentFunction != FUNCTION_POWER_SAVE || !gRxIdleMode)
 		CheckRadioInterrupts();
