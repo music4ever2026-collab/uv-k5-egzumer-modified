@@ -86,11 +86,9 @@ const t_menu_item MenuList[] =
 	{"BLMin",  VOICE_ID_INVALID,                       MENU_ABR_MIN       },
 	{"BLMax",  VOICE_ID_INVALID,                       MENU_ABR_MAX       },
 	{"BltTRX", VOICE_ID_INVALID,                       MENU_ABR_ON_TX_RX  },
-	{"Beep",   VOICE_ID_BEEP_PROMPT,                   MENU_BEEP          },
 #ifdef ENABLE_VOICE
 	{"Voice",  VOICE_ID_VOICE_PROMPT,                  MENU_VOICE         },
 #endif
-	{"Roger",  VOICE_ID_INVALID,                       MENU_ROGER         },
 	{"STE",    VOICE_ID_INVALID,                       MENU_STE           },
 	{"RP STE", VOICE_ID_INVALID,                       MENU_RP_STE        },
 	{"1 Call", VOICE_ID_INVALID,                       MENU_1_CALL        },
@@ -259,13 +257,6 @@ const char gSubMenu_PONMSG[][8] =
 	"MESSAGE",
 	"VOLTAGE",
 	"NONE"
-};
-
-const char gSubMenu_ROGER[][6] =
-{
-	"OFF",
-	"ROGER",
-	"MDC"
 };
 
 const char gSubMenu_RESET[][4] =
@@ -616,7 +607,6 @@ void UI_DisplayMenu(void)
 			case MENU_AM_FIX:
 		#endif
 		case MENU_BCL:
-		case MENU_BEEP:
 		case MENU_S_ADD1:
 		case MENU_S_ADD2:
 		case MENU_STE:
@@ -787,9 +777,6 @@ void UI_DisplayMenu(void)
 			strcpy(String, gSubMenu_PONMSG[gSubMenuSelection]);
 			break;
 
-		case MENU_ROGER:
-			strcpy(String, gSubMenu_ROGER[gSubMenuSelection]);
-			break;
 
 		case MENU_VOL:
 			sprintf(String, "%u.%02uV\n%u%%",
