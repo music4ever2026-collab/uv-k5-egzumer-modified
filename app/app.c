@@ -26,6 +26,7 @@
 #endif
 #include "app/app.h"
 #include "app/chFrScanner.h"
+#include "app/broadband_scanner_controller.h"
 #include "app/dtmf.h"
 #ifdef ENABLE_FLASHLIGHT
 	#include "app/flashlight.h"
@@ -1222,6 +1223,7 @@ void APP_TimeSlice10ms(void)
 
 
 	SCANNER_TimeSlice10ms();
+	BBSCANNER_CONTROLLER_Tick();
 
 #ifdef ENABLE_AIRCOPY
 	if (gScreenToDisplay == DISPLAY_AIRCOPY && gAircopyState == AIRCOPY_TRANSFER && gAirCopyIsSendMode == 1) {
