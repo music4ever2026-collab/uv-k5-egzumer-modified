@@ -1,3 +1,4 @@
+
 # compile options (see README.md for descriptions)
 # 0 = disable
 # 1 = enable
@@ -171,7 +172,7 @@ OBJS += main.o
 ifeq ($(OS), Windows_NT) # windows
     TOP := $(dir $(realpath $(lastword $(MAKEFILE_LIST))))
     RM = del /Q
-    FixPath = $(subst /,\\,$1)
+    FixPath = $(subst /,\,$1)
     WHERE = where
     NULL_OUTPUT = nul
 else # unix
@@ -248,7 +249,7 @@ CFLAGS += -Wextra
 #CFLAGS += -Wpedantic
 
 CFLAGS += -DPRINTF_INCLUDE_CONFIG_H
-CFLAGS += -DAUTHOR_STRING=\\\"$(AUTHOR_STRING)\\\" -DVERSION_STRING=\\\"$(VERSION_STRING)\\\"
+CFLAGS += -DAUTHOR_STRING=\"$(AUTHOR_STRING)\" -DVERSION_STRING=\"$(VERSION_STRING)\"
 
 ifeq ($(ENABLE_SPECTRUM),1)
 CFLAGS += -DENABLE_SPECTRUM
