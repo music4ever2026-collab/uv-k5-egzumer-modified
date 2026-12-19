@@ -22,13 +22,9 @@ bool BBSCANNER_CONTROLLER_Start(const BBScannerConfig *config)
 
     BBSCANNER_RADIO_InitHardware(&hardware);
 
-    if (!BBSCANNER_SESSION_Begin()) {
-        return false;
-    }
-
     /*
-     * Prepare the normal receiver first. The scanner engine will then own
-     * frequency changes while the session is active.
+     * BeginSession captures the user's VFO context and prepares the normal
+     * receiver. The scanner engine then owns frequency changes.
      */
     if (!BBSCANNER_RADIO_BeginSession()) {
         return false;
