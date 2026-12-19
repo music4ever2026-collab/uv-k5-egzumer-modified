@@ -9,6 +9,7 @@
 #include <string.h>
 
 #include "radio.h"
+#include "misc.h"
 #include "settings.h"
 #include "ui/ui.h"
 
