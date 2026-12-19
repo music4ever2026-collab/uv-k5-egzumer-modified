@@ -115,6 +115,7 @@ endif
 OBJS += app/app.o
 OBJS += app/broadband_scanner.o
 OBJS += app/broadband_scanner_radio.o
+OBJS += app/broadband_scanner_session.o
 OBJS += app/chFrScanner.o
 OBJS += app/common.o
 OBJS += app/dtmf.o
