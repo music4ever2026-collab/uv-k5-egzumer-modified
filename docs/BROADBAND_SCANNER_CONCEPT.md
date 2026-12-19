@@ -239,3 +239,69 @@ Der neue Scanner gilt nicht allein deshalb als fertig, weil er schnell durch Fre
 - Bestehender normaler Scanner: `app/scanner.c`, `app/scanner.h`
 
 **Dokumentationsstand:** Konzept konsolidiert auf Basis des Entwicklungsstands `ce4cc0420657d890066fedc3141a64c3b64b2350`. Vor jeder späteren Codeänderung sind die dann aktuellen Dateien und SHAs erneut abzurufen.
+
+
+## 3.4 AM-Sprachverständlichkeit und Voice-Audio-Profil
+
+### Ausgangsproblem und Ziel
+
+Bei AM-Empfang wird Sprache auf dem UV-K5 subjektiv deutlich leiser wahrgenommen als bei FM. Das fällt besonders beim breitbandigen Suchlauf auf: Ein gefundener AM-Sender soll nicht zwar technisch empfangen werden, aber akustisch gegenüber einem FM-Sender untergehen.
+
+**Ziel:** AM-Sprache soll klar, präsent und ausreichend laut wiedergegeben werden, ohne starke Signale zu verzerren, Rauschen unnötig anzuheben oder Sprachdetails durch übermäßige Kompression zu verlieren. Die Lautstärke soll sich im praktischen Betrieb möglichst ausgewogen zu FM verhalten.
+
+### Was bei IJV dokumentiert bzw. beobachtet wird
+
+Die öffentlich zugängliche IJV-V6-Menüdokumentation beschreibt einen EQ mit den Profilen:
+
+- `FLAT`: unveränderte/neutralere Klangwiedergabe
+- `VOICE`: hebt den Sprachbereich hervor
+- `BRIGHT`: mehr Höhen
+- `BASS`: mehr Tiefen
+- `SOFT`: weichere Klangabstimmung
+
+Zusätzlich dokumentiert IJV Empfangs-AGC mit FAST / NORM / SLOW für AM und SSB sowie eine manuelle Empfangsverstärkung (RFGain) bei manueller AGC. Die IJV-Dokumentation beschreibt außerdem unterschiedliche Empfangsmodi und Bandbreiten. In der älteren IJV-V3-Dokumentation wird ein Compander für RX/TX bzw. RX/TX-Auswahl erwähnt, ausdrücklich als FM-Funktion. Daraus darf **nicht** abgeleitet werden, dass dieser Compander auch AM bearbeitet.
+
+Quellen:
+- IJV V6 Menü – EQ und RFGain: https://www.ijvradio.com/manual/v6/en/menu.html
+- IJV V3 Handbuch – AGC, Empfangsverstärkung und Compander: https://www.universirius.com/en/preppers/quansheng-uv-k5-manuale-del-firmware-ijv_v3/
+- IJV V3 Handbuch – Funktionsübersicht: https://www.universirius.com/SirioArchive/Materiel_pr_site/Firmware-IJV/QS_UV-K5_-_Manual_Firmware_IJV_V3-ENG-Horizontal.pdf
+
+Der Nutzer beschreibt den IJV-Voice-Klang im praktischen Vergleich als deutlich lauter, klarer und besser verständlich, besonders bei AM gegenüber FM. Das ist eine wichtige Zielbeobachtung. Die öffentlich zugängliche Dokumentation erklärt jedoch nicht die interne Signalverarbeitung, die genaue Reihenfolge der Audiostufen oder konkrete AM-Verstärkungswerte.
+
+**Closed-Source-Grenze:** IJV ist für uns eine Referenz für Bedienkonzept und hörbares Ergebnis, aber keine nachvollziehbare Implementierungsvorlage. Wir behaupten nicht, den IJV-Algorithmus zu kennen oder zu kopieren. Wir entwickeln eine eigene, mess- und testbare Lösung.
+
+### Eigene Umsetzung – vorgeschlagene Audio-Kette
+
+Die AM-Audioverbesserung soll als eigener Empfangs-Audiopfad betrachtet werden und nicht mit der Scanner-RSSI-Erkennung vermischt werden. Vor einer Änderung ist der bestehende Audio-/Demodulationspfad der Projektbasis zu untersuchen.
+
+Zu prüfende Stellschrauben in sinnvoller Reihenfolge:
+
+1. **AM-Grundpegel:** feststellen, an welcher Stelle AM gegenüber FM leiser wird (Demodulator-Ausgang, DSP-/Audio-Verstärkung, Lautstärkestufe oder deren Kombination).
+2. **Modulationsabhängige RX-Verstärkung:** einen eigenen AM-Ausgleich vorsehen, statt FM global lauter zu machen. Die Verstärkung soll begrenzt und konfigurierbar sein.
+3. **AGC-Verhalten:** prüfen, ob eine passend abgestimmte AM-AGC leise Sprache anhebt und starke Signale kontrolliert, ohne Pumpen oder hörbares Nachregeln.
+4. **VOICE-EQ:** Sprachverständlichkeit durch eine moderate Betonung des relevanten Sprachbereichs verbessern. EQ allein ersetzt keine fehlende Lautstärkeanhebung.
+5. **Dynamikbegrenzung:** optional einen sanften Limiter bzw. eine vorsichtige Dynamikbearbeitung prüfen, damit Spitzen nicht übersteuern. Keine aggressive Kompression als Standard.
+6. **Bandbreite und Filter:** passende AM-Audiofilter/Bandbreiten je Profil berücksichtigen. Ein breiteres Filter kann offener klingen, nimmt aber unter Umständen mehr Nachbarkanalrauschen auf.
+
+### Bedienkonzept für unsere Firmware
+
+- Ein auswählbares RX-Audioprofil **VOICE** als Ziel – zunächst besonders für AM.
+- Als Ausgangspunkt zusätzlich ein neutrales Profil **FLAT/STANDARD**, damit der Nutzer jederzeit vergleichen kann.
+- Profileinstellungen sollen modulationsabhängig gespeichert werden können; AM-Einstellungen dürfen FM nicht ungewollt verändern.
+- Eine optionale AM-Pegelkorrektur soll in kleinen Stufen einstellbar sein, bis ein sauberer Abgleich am realen Gerät möglich ist.
+- Bei starkem Signal darf das Audio nicht kratzen, pumpen oder hörbar clippen.
+- Das Profil darf die Empfangsempfindlichkeit und die Scanner-Signalerkennung nicht verfälschen: Audioverstärkung ist von RSSI-/Squelch-/Glitch-Messung getrennt zu halten.
+
+### Mess- und Hörtests
+
+Vor einer Festlegung der Standardwerte sind auf demselben Gerät und bei gleicher Lautstärkeeinstellung zu vergleichen:
+
+- AM schwaches Signal / AM starkes Signal
+- FM schwaches Signal / FM starkes Signal
+- Sprache mit normaler Dynamik und Sprache mit lauten Spitzen
+- Rauschen ohne Nutzsignal
+- benachbarte starke Sender bzw. Übersteuerungssituationen
+
+Bewertet werden Lautheit, Sprachverständlichkeit, Rauschzunahme, Verzerrung, Pumpen und Übersteuerung. Die Werte werden schrittweise angepasst; ein bloßes maximales Lauterdrehen ist ausdrücklich nicht das Ziel.
+
+**Wichtig für den Scanner:** Wenn der Suchlauf auf einem AM-Signal stoppt, soll das ausgewählte AM-RX-Audioprofil automatisch aktiv sein. Die Scanner-Engine selbst bleibt unabhängig von der Audioaufbereitung und entscheidet anhand der dafür vorgesehenen Empfangs-/Signalindikatoren, nicht anhand der Lautstärke des Lautsprechers.
